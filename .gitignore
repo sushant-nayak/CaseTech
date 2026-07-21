@@ -1,0 +1,52 @@
+# Ignore dependencies
+node_modules/
+frontend/node_modules/
+.bundle/
+backend/.bundle/
+vendor/bundle/
+
+# Build outputs
+dist/
+frontend/dist/
+frontend/dist-ssr/
+*.tsbuildinfo
+
+# Rails temp and log files
+backend/log/*.log
+backend/tmp/pids/*
+!backend/tmp/pids/.keep
+backend/tmp/cache/*
+backend/tmp/sockets/*
+backend/tmp/storage/*
+backend/storage/*
+backend/public/assets
+
+# Database / SQLite
+*.sqlite3
+*.sqlite3-journal
+*.db
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE & Editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Test & Coverage logs
+coverage/
+backend/coverage/
+backend/spec/examples.txt
+
+# Antigravity / AI assistant artifacts
+.gemini/

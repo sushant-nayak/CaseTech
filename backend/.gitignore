@@ -1,0 +1,22 @@
+# Ignore bundler config & gems
+/.bundle
+/vendor/bundle
+
+# Ignore log and temp files
+/log/*.log
+/tmp/pids/*
+!/tmp/pids/.keep
+/tmp/cache/*
+/tmp/sockets/*
+/tmp/storage/*
+/storage/*
+/public/assets
+
+# Ignore environment & secret files
+/.env
+/.env.*
+!/.env.example
+
+# Test outputs
+/coverage/
+/spec/examples.txt
