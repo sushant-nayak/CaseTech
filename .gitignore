@@ -18,6 +18,8 @@ backend/tmp/pids/*
 backend/tmp/cache/*
 backend/tmp/sockets/*
 backend/tmp/storage/*
+backend/tmp/*.txt
+!backend/tmp/.keep
 backend/storage/*
 backend/public/assets
 

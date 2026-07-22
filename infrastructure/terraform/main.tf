@@ -20,6 +20,18 @@ variable "environment" {
   default = "production"
 }
 
+variable "db_username" {
+  type    = string
+  default = "casetech_admin"
+}
+
+# Sensitive: supply via TF_VAR_db_password, a .tfvars file excluded from VCS,
+# or a secrets manager. Never hardcode credentials in source.
+variable "db_password" {
+  type      = string
+  sensitive = true
+}
+
 # AWS ECS Cluster
 resource "aws_ecs_cluster" "casetech_cluster" {
   name = "casetech-cluster-${var.environment}"
@@ -59,8 +71,8 @@ resource "aws_db_instance" "casetech_rds" {
   engine_version        = "15.4"
   instance_class        = "db.t4g.micro"
   db_name               = "casetech_production"
-  username              = "casetech_admin"
-  password              = "SecureGeneratedPassword123!"
+  username              = var.db_username
+  password              = var.db_password
   storage_encrypted     = true
   skip_final_snapshot   = true
 }
