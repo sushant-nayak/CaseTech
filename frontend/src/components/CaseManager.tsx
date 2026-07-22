@@ -21,16 +21,26 @@ export const CaseManager: React.FC<CaseManagerProps> = ({ cases, inspections, on
   const [inspectionNotes, setInspectionNotes] = useState('');
   const [inspectionRating, setInspectionRating] = useState(5);
 
+  const [caseError, setCaseError] = useState<string | null>(null);
+  const [inspectionError, setInspectionError] = useState<string | null>(null);
+
   const handleCreateCase = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim()) return;
 
-    await createCaseOfflineFirst({
-      title: newTitle,
-      description: newDescription,
-      client_name: newClient || 'Unspecified Client',
-      status: newStatus,
-    });
+    setCaseError(null);
+    try {
+      await createCaseOfflineFirst({
+        title: newTitle,
+        description: newDescription,
+        client_name: newClient || 'Unspecified Client',
+        status: newStatus,
+      });
+    } catch (err) {
+      console.error('Failed to create case:', err);
+      setCaseError(err instanceof Error ? err.message : 'Failed to save case. Please try again.');
+      return;
+    }
 
     setNewTitle('');
     setNewDescription('');
@@ -42,13 +52,22 @@ export const CaseManager: React.FC<CaseManagerProps> = ({ cases, inspections, on
     e.preventDefault();
     if (!activeCaseId || !inspectorName.trim() || !inspectionNotes.trim()) return;
 
-    await createInspectionOfflineFirst({
-      case_id: activeCaseId,
-      inspector_name: inspectorName,
-      notes: inspectionNotes,
-      rating: Number(inspectionRating),
-      inspection_date: new Date().toISOString(),
-    });
+    setInspectionError(null);
+    try {
+      await createInspectionOfflineFirst({
+        case_id: activeCaseId,
+        inspector_name: inspectorName,
+        notes: inspectionNotes,
+        rating: Number(inspectionRating),
+        inspection_date: new Date().toISOString(),
+      });
+    } catch (err) {
+      console.error('Failed to create inspection:', err);
+      setInspectionError(
+        err instanceof Error ? err.message : 'Failed to save inspection. Please try again.'
+      );
+      return;
+    }
 
     setInspectorName('');
     setInspectionNotes('');
@@ -118,6 +137,12 @@ export const CaseManager: React.FC<CaseManagerProps> = ({ cases, inspections, on
                 onChange={(e) => setNewDescription(e.target.value)}
               />
             </div>
+
+            {caseError && (
+              <p role="alert" style={{ color: 'var(--accent-rose)', fontSize: '0.8rem', marginBottom: '0.75rem' }}>
+                {caseError}
+              </p>
+            )}
 
             <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
               Save Case to IndexedDB (UUIDv7)
@@ -249,6 +274,12 @@ export const CaseManager: React.FC<CaseManagerProps> = ({ cases, inspections, on
                   required
                 />
               </div>
+
+              {inspectionError && (
+                <p role="alert" style={{ color: 'var(--accent-rose)', fontSize: '0.8rem', marginBottom: '0.75rem' }}>
+                  {inspectionError}
+                </p>
+              )}
 
               <button type="submit" className="btn btn-secondary" style={{ width: '100%' }}>
                 Log Inspection (Offline Queue)

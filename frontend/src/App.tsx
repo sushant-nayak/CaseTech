@@ -18,6 +18,7 @@ export const App: React.FC = () => {
   const [queue, setQueue] = useState<SyncQueueItem[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
   const [activeTab, setActiveTab] = useState<'cases' | 'diagnostics'>('cases');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const lastSyncedAt = localStorage.getItem(LAST_SYNC_KEY);
 
@@ -32,25 +33,44 @@ export const App: React.FC = () => {
       setQueue(loadedQueue);
     } catch (err) {
       console.error('Error loading IndexedDB data:', err);
+      setErrorMessage(
+        err instanceof Error
+          ? `Failed to load local data: ${err.message}`
+          : 'Failed to load local data from IndexedDB.'
+      );
     }
   };
 
   const handleSync = async () => {
     if (!isOnline || isSyncing) return;
     setIsSyncing(true);
+    setErrorMessage(null);
     try {
       await triggerBatchSync();
       await loadLocalData();
     } catch (err) {
       console.error('Sync failed:', err);
+      setErrorMessage(
+        err instanceof Error ? `Sync failed: ${err.message}` : 'Sync failed. Please try again.'
+      );
     } finally {
       setIsSyncing(false);
     }
   };
 
   const handleClearQueue = async () => {
-    await clearAllSyncQueue();
-    await loadLocalData();
+    setErrorMessage(null);
+    try {
+      await clearAllSyncQueue();
+      await loadLocalData();
+    } catch (err) {
+      console.error('Failed to clear sync queue:', err);
+      setErrorMessage(
+        err instanceof Error
+          ? `Failed to clear sync queue: ${err.message}`
+          : 'Failed to clear the local sync queue.'
+      );
+    }
   };
 
   useEffect(() => {
@@ -100,6 +120,33 @@ export const App: React.FC = () => {
           Sync Diagnostics ({queue.length})
         </button>
       </nav>
+
+      {errorMessage && (
+        <div
+          role="alert"
+          style={{
+            margin: '1rem 0',
+            padding: '0.75rem 1rem',
+            borderRadius: 'var(--radius-sm)',
+            background: 'rgba(244, 63, 94, 0.1)',
+            border: '1px solid var(--accent-rose)',
+            color: 'var(--accent-rose)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '1rem',
+          }}
+        >
+          <span style={{ fontSize: '0.85rem' }}>{errorMessage}</span>
+          <button
+            className="btn btn-secondary"
+            style={{ fontSize: '0.75rem' }}
+            onClick={() => setErrorMessage(null)}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <main>
         {activeTab === 'cases' ? (

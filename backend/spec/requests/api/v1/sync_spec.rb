@@ -45,5 +45,35 @@ RSpec.describe 'Api::V1::Sync', type: :request do
       expect(saved_inspection.inspector_name).to eq('Jane Doe')
       expect(saved_inspection.case_id).to eq(case_id)
     end
+
+    it 'returns a 400 with a clear error for a malformed last_synced_at timestamp' do
+      post '/api/v1/sync', params: { last_synced_at: 'not-a-timestamp', cases: [], inspections: [] }, as: :json
+
+      expect(response).to have_http_status(:bad_request)
+      json = JSON.parse(response.body)
+      expect(json['error']).to include('Invalid timestamp for last_synced_at')
+    end
+
+    it 'returns a 400 with a clear error for a malformed case updated_at timestamp' do
+      sync_payload = {
+        last_synced_at: nil,
+        cases: [
+          {
+            id: UUIDv7.generate,
+            title: 'Bridge Structural Review',
+            status: 'open',
+            client_name: 'Dept of Transport',
+            updated_at: 'garbage-date'
+          }
+        ],
+        inspections: []
+      }
+
+      post '/api/v1/sync', params: sync_payload, as: :json
+
+      expect(response).to have_http_status(:bad_request)
+      json = JSON.parse(response.body)
+      expect(json['error']).to include('Invalid timestamp for case updated_at')
+    end
   end
 end
