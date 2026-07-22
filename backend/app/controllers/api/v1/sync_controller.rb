@@ -6,7 +6,7 @@ module Api
         applied_cases_count = 0
         applied_inspections_count = 0
 
-        last_synced_at = params[:last_synced_at].present? ? Time.zone.parse(params[:last_synced_at]) : nil
+        last_synced_at = parse_time(params[:last_synced_at], 'last_synced_at')
 
         ActiveRecord::Base.transaction do
           # 1. Process client cases
@@ -14,7 +14,7 @@ module Api
             case_record = Case.find_or_initialize_by(id: c_params[:id])
             
             # Upsert if new or if client timestamp is newer
-            client_updated_at = c_params[:updated_at].present? ? Time.zone.parse(c_params[:updated_at]) : sync_time
+            client_updated_at = parse_time(c_params[:updated_at], 'case updated_at') || sync_time
             if case_record.new_record? || case_record.updated_at.nil? || client_updated_at >= case_record.updated_at
               case_record.assign_attributes(
                 title: c_params[:title],
@@ -32,7 +32,7 @@ module Api
           (params[:inspections] || []).each do |i_params|
             inspection_record = Inspection.find_or_initialize_by(id: i_params[:id])
             
-            client_updated_at = i_params[:updated_at].present? ? Time.zone.parse(i_params[:updated_at]) : sync_time
+            client_updated_at = parse_time(i_params[:updated_at], 'inspection updated_at') || sync_time
             if inspection_record.new_record? || inspection_record.updated_at.nil? || client_updated_at >= inspection_record.updated_at
               inspection_record.assign_attributes(
                 case_id: i_params[:case_id],
@@ -62,6 +62,24 @@ module Api
         }
       rescue ActiveRecord::RecordInvalid => e
         render json: { error: "Sync failed: #{e.message}" }, status: :unprocessable_entity
+      rescue InvalidTimestampError => e
+        render json: { error: e.message }, status: :bad_request
+      end
+
+      private
+
+      class InvalidTimestampError < StandardError; end
+
+      # Parses an ISO8601 timestamp, returning nil when blank and raising a
+      # handled InvalidTimestampError (rendered as 400) for malformed input,
+      # instead of letting Time.zone.parse bubble up as an opaque 500.
+      def parse_time(value, field)
+        return nil if value.blank?
+
+        Time.zone.parse(value.to_s) ||
+          raise(InvalidTimestampError, "Invalid timestamp for #{field}: #{value.inspect}")
+      rescue ArgumentError
+        raise InvalidTimestampError, "Invalid timestamp for #{field}: #{value.inspect}"
       end
     end
   end
