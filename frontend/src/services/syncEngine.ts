@@ -10,7 +10,38 @@ import {
 import { Case, Inspection, SyncResult, SyncQueueItem } from '../types';
 import { generateUUIDv7 } from '../utils/uuidv7';
 
-const LAST_SYNC_KEY = 'casetech_last_synced_at';
+export const LAST_SYNC_KEY = 'casetech_last_synced_at';
+
+/**
+ * Persists a new entity locally and queues it for batch synchronization,
+ * attempting an immediate sync when the device is online. Shared by the
+ * case and inspection create flows.
+ */
+async function createEntityOfflineFirst<T extends Case | Inspection>(
+  entityType: SyncQueueItem['entity_type'],
+  record: T,
+  saveLocal: (record: T) => Promise<void>
+): Promise<T> {
+  // 1. Save locally to IndexedDB
+  await saveLocal(record);
+
+  // 2. Queue for batch sync
+  const queueItem: SyncQueueItem = {
+    id: generateUUIDv7(),
+    entity_type: entityType,
+    action: 'create',
+    payload: record,
+    queued_at: record.created_at ?? new Date().toISOString(),
+  };
+  await enqueueSyncItem(queueItem);
+
+  // 3. Attempt immediate sync if online
+  if (navigator.onLine) {
+    triggerBatchSync().catch((err) => console.warn('Background sync failed:', err));
+  }
+
+  return record;
+}
 
 export async function createCaseOfflineFirst(caseData: Omit<Case, 'id'>): Promise<Case> {
   const now = new Date().toISOString();
@@ -24,25 +55,7 @@ export async function createCaseOfflineFirst(caseData: Omit<Case, 'id'>): Promis
     inspections: [],
   };
 
-  // 1. Save locally to IndexedDB
-  await saveLocalCase(newCase);
-
-  // 2. Queue for batch sync
-  const queueItem: SyncQueueItem = {
-    id: generateUUIDv7(),
-    entity_type: 'case',
-    action: 'create',
-    payload: newCase,
-    queued_at: now,
-  };
-  await enqueueSyncItem(queueItem);
-
-  // 3. Attempt immediate sync if online
-  if (navigator.onLine) {
-    triggerBatchSync().catch((err) => console.warn('Background sync failed:', err));
-  }
-
-  return newCase;
+  return createEntityOfflineFirst('case', newCase, saveLocalCase);
 }
 
 export async function createInspectionOfflineFirst(
@@ -57,25 +70,7 @@ export async function createInspectionOfflineFirst(
     sync_status: 'pending',
   };
 
-  // 1. Save locally to IndexedDB
-  await saveLocalInspection(newInspection);
-
-  // 2. Queue for batch sync
-  const queueItem: SyncQueueItem = {
-    id: generateUUIDv7(),
-    entity_type: 'inspection',
-    action: 'create',
-    payload: newInspection,
-    queued_at: now,
-  };
-  await enqueueSyncItem(queueItem);
-
-  // 3. Attempt immediate sync if online
-  if (navigator.onLine) {
-    triggerBatchSync().catch((err) => console.warn('Background sync failed:', err));
-  }
-
-  return newInspection;
+  return createEntityOfflineFirst('inspection', newInspection, saveLocalInspection);
 }
 
 export async function triggerBatchSync(apiBaseUrl = '/api/v1'): Promise<SyncResult | null> {
