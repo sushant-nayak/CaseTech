@@ -9,6 +9,7 @@
 /tmp/cache/*
 /tmp/sockets/*
 /tmp/storage/*
+/tmp/*.txt
 /storage/*
 /public/assets
 
