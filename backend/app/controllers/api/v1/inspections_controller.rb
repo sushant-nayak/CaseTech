@@ -9,11 +9,7 @@ module Api
 
       def create
         inspection = Inspection.new(inspection_params)
-        if inspection.save
-          render json: inspection, status: :created
-        else
-          render json: { errors: inspection.errors.full_messages }, status: :unprocessable_entity
-        end
+        save_and_render(inspection, success_status: :created)
       end
 
       private

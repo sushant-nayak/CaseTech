@@ -11,6 +11,12 @@ module Api
         ActiveRecord::Base.transaction do
           # 1. Process client cases
           (params[:cases] || []).each do |c_params|
+            applied = upsert_from_client(Case, c_params, sync_time) do |cp|
+              {
+                title: cp[:title],
+                description: cp[:description],
+                status: cp[:status] || 'open',
+                client_name: cp[:client_name],
             case_record = Case.find_or_initialize_by(id: c_params[:id])
             
             # Upsert if new or if client timestamp is newer
@@ -22,14 +28,21 @@ module Api
                 status: c_params[:status] || 'open',
                 client_name: c_params[:client_name],
                 synced_at: sync_time
-              )
-              case_record.save!
-              applied_cases_count += 1
+              }
             end
+            applied_cases_count += 1 if applied
           end
 
           # 2. Process client inspections
           (params[:inspections] || []).each do |i_params|
+            applied = upsert_from_client(Inspection, i_params, sync_time) do |ip|
+              {
+                case_id: ip[:case_id],
+                inspector_name: ip[:inspector_name],
+                notes: ip[:notes],
+                rating: ip[:rating] || 5,
+                inspection_date: ip[:inspection_date] || sync_time
+              }
             inspection_record = Inspection.find_or_initialize_by(id: i_params[:id])
             
             client_updated_at = parse_time(i_params[:updated_at], 'inspection updated_at') || sync_time
@@ -44,6 +57,7 @@ module Api
               inspection_record.save!
               applied_inspections_count += 1
             end
+            applied_inspections_count += 1 if applied
           end
         end
 
@@ -80,6 +94,25 @@ module Api
           raise(InvalidTimestampError, "Invalid timestamp for #{field}: #{value.inspect}")
       rescue ArgumentError
         raise InvalidTimestampError, "Invalid timestamp for #{field}: #{value.inspect}"
+      end
+
+      private
+
+      # Upserts a record from a client payload using last-write-wins conflict
+      # resolution: the record is only written when it is new or the client's
+      # `updated_at` is at least as recent as the server's. The block maps the
+      # client params to the attributes to assign. Returns true when applied.
+      def upsert_from_client(model, client_params, sync_time)
+        record = model.find_or_initialize_by(id: client_params[:id])
+
+        client_updated_at =
+          client_params[:updated_at].present? ? Time.zone.parse(client_params[:updated_at]) : sync_time
+
+        return false unless record.new_record? || record.updated_at.nil? || client_updated_at >= record.updated_at
+
+        record.assign_attributes(yield(client_params))
+        record.save!
+        true
       end
     end
   end

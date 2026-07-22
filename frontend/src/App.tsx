@@ -9,7 +9,7 @@ import {
   getSyncQueue,
   clearAllSyncQueue,
 } from './db/indexedDb';
-import { triggerBatchSync } from './services/syncEngine';
+import { triggerBatchSync, LAST_SYNC_KEY } from './services/syncEngine';
 
 export const App: React.FC = () => {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
@@ -20,7 +20,7 @@ export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'cases' | 'diagnostics'>('cases');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const lastSyncedAt = localStorage.getItem('casetech_last_synced_at');
+  const lastSyncedAt = localStorage.getItem(LAST_SYNC_KEY);
 
   const loadLocalData = async () => {
     try {

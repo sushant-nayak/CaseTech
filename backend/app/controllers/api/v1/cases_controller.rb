@@ -15,20 +15,13 @@ module Api
 
       def create
         case_record = Case.new(case_params)
-        if case_record.save
-          render json: case_record.as_json(include: :inspections), status: :created
-        else
-          render json: { errors: case_record.errors.full_messages }, status: :unprocessable_entity
-        end
+        save_and_render(case_record, success_status: :created, json_options: { include: :inspections })
       end
 
       def update
         case_record = Case.find(params[:id])
-        if case_record.update(case_params)
-          render json: case_record.as_json(include: :inspections)
-        else
-          render json: { errors: case_record.errors.full_messages }, status: :unprocessable_entity
-        end
+        case_record.assign_attributes(case_params)
+        save_and_render(case_record, json_options: { include: :inspections })
       end
 
       private
